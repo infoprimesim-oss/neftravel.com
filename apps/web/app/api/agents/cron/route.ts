@@ -8,6 +8,7 @@ export async function GET(req: Request) {
   const kpis = await svc("svc_snapshot_kpis").catch((e) => ({ error: String(e) })); // daily KPI snapshot (single source)
   const slugs = agentsForToday();
   const results = await Promise.allSettled(slugs.map((s) => runAgent(s, "cron")));
+  if (new Date().getUTCDay() === 1) await svc("svc_ensure_weekly_report").catch(() => {}); // Monday: founders' weekly report
   const tasks = await executeQueued(6).catch((e) => [{ ok: false, error: String(e) }]); // execute queued/approved work
   const brief = await runAgent("nef-prime", "cron"); // runs last, reads everyone's output
   return Response.json({ kpis, tasks, ran: slugs, results: results.map((r) => (r.status === "fulfilled" ? r.value : { ok: false, error: String(r.reason) })), brief });

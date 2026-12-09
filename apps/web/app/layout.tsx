@@ -3,6 +3,7 @@ import { Instrument_Serif, Manrope } from "next/font/google";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { SessionBeacon } from "@/components/session-beacon";
 import { getLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/env";
 
@@ -26,6 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SiteHeader locale={locale} />
         <main className="flex-1">{children}</main>
         <SiteFooter locale={locale} />
+        <SessionBeacon locale={locale} />
       </body>
     </html>
   );

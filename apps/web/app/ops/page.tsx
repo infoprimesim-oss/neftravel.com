@@ -22,7 +22,10 @@ const STAGES = ["prospect", "applied", "negotiating", "sandbox", "live", "paused
 const fmt = (s: string) => new Date(s).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "short", timeStyle: "short" });
 
 export default async function OpsPage() {
-  const o = await svc<Overview>("svc_ops_overview");
+  const [o, rm] = await Promise.all([
+    svc<Overview>("svc_ops_overview"),
+    svc<{ progress: { phase: number; label: string; kpi_key: string | null; target: number | null; unit: string; source: string; current: number | null }[]; charter_version: number; charter: string }>("svc_roadmap"),
+  ]);
   const pending = o.tasks.filter((t) => t.status === "needs_approval");
   const k = o.kpis;
   const queue = o.tasks.filter((t) => t.status === "queued" || t.status === "approved" || t.status === "running");
@@ -53,6 +56,34 @@ export default async function OpsPage() {
         {stat("Onay bekleyen", k.open_approvals, CircleAlert)}
       </div>
       <p className="-mt-6 text-xs text-mute">Tüm sayılar tek kaynaktan (private.kpi_now) gelir; ajanlar da aynı tanımları okur. Ajan çalışması (7g): {o.agents.reduce((a, b) => a + Number(b.runs_7d), 0)} · Token (7g): {Intl.NumberFormat("tr-TR", { notation: "compact" }).format(o.stats.tokens_7d)}</p>
+
+      <section className="card p-6">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-gold">Unicorn yol haritası · Faz 0 · Temel</p>
+            <h2 className="text-xl font-bold">Hedeflere göre ilerleme</h2>
+          </div>
+          <p className="text-xs text-mute">Strateji tüzüğü v{rm.charter_version} · tüm ajanların ana referansı</p>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {rm.progress.filter((p) => p.phase === 0).map((p) => {
+            const pct = p.target && p.current != null ? Math.min(100, Math.round((Number(p.current) / Number(p.target)) * 100)) : null;
+            return (
+              <div key={p.label}>
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="font-semibold">{p.label}{p.source === "proposed" && <span className="ml-1 text-xs font-normal text-mute">(önerilen hedef)</span>}</span>
+                  <span className="text-xs text-mute">{p.current == null ? "ölçüm bekleniyor" : `${Number(p.current).toLocaleString("tr-TR")} / ${p.target == null ? "—" : Number(p.target).toLocaleString("tr-TR")} ${p.unit}`}</span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-sand"><div className="h-full rounded-full bg-sea" style={{ width: `${pct ?? 0}%` }} /></div>
+              </div>
+            );
+          })}
+        </div>
+        <details className="mt-5">
+          <summary className="cursor-pointer text-sm font-semibold text-sea">Strateji tüzüğünü göster</summary>
+          <pre className="mt-3 max-h-[28rem] overflow-auto whitespace-pre-wrap rounded-xl bg-sand/50 p-4 font-sans text-sm leading-relaxed">{rm.charter}</pre>
+        </details>
+      </section>
 
       {brief && (
         <section className="card bg-ink p-6 text-ivory">
