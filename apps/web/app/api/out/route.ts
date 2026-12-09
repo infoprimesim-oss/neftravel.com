@@ -1,11 +1,56 @@
-import { nef } from "@/lib/supabase";
 import { NextResponse } from "next/server";
+import { nef, svc } from "@/lib/supabase";
 
-// Outbound click to a partner (logged as a redirected booking intent).
+/**
+ * Outbound redirect to a partner, logged without personal data.
+ *  - ?l=<listing id>                      → listing deeplink (primeSIM eSIM or partner listing)
+ *  - ?p=<program>&v=<vertical>&d=<dest>    → official affiliate program link built from its template
+ * Template placeholders: {city} {country} {iso2} {aid} {subid}
+ */
 export async function GET(req: Request) {
-  const id = new URL(req.url).searchParams.get("l");
-  if (!id) return NextResponse.redirect(new URL("/", req.url));
-  const { data } = await nef.from("listings").select("id,deeplink,vertical,price_usd,provider").eq("id", id).maybeSingle();
-  if (!data?.deeplink) return NextResponse.redirect(new URL("/", req.url));
-  return NextResponse.redirect(data.deeplink, 302);
+  const url = new URL(req.url);
+  const home = NextResponse.redirect(new URL("/", req.url));
+  const page = (req.headers.get("referer") ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 200);
+  const subId = `nef${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  const listingId = url.searchParams.get("l");
+  if (listingId) {
+    if (!/^[0-9a-f-]{36}$/i.test(listingId)) return home;
+    const { data } = await nef.from("listings").select("id,deeplink,vertical,provider,destination_slug,is_demo").eq("id", listingId).maybeSingle();
+    if (!data?.deeplink || data.is_demo) return home;
+    await svc("svc_log_outbound", {
+      p_kind: "listing", p_listing: data.id, p_program: null, p_vertical: data.vertical, p_destination: data.destination_slug,
+      p_provider: data.provider, p_page: page, p_sub: subId,
+    }).catch(() => {});
+    return NextResponse.redirect(data.deeplink, 302);
+  }
+
+  const programSlug = url.searchParams.get("p");
+  if (programSlug && /^[a-z0-9-]{2,40}$/.test(programSlug)) {
+    const vertical = url.searchParams.get("v") ?? "";
+    const destSlug = url.searchParams.get("d") ?? "";
+    const program = await svc<{ status: string; name: string; affiliate_id: string | null; link_template: string | null; verticals: string[] } | null>(
+      "svc_program_get", { p_slug: programSlug },
+    ).catch(() => null);
+    if (!program || program.status !== "live" || !program.link_template) return home;
+    let city = "", country = "", iso2 = "";
+    if (destSlug) {
+      const { data: d } = await nef.from("destinations").select("city,country,iso2").eq("slug", destSlug).maybeSingle();
+      if (d) { city = d.city; country = d.country; iso2 = d.iso2 ?? ""; }
+    }
+    const target = program.link_template
+      .replaceAll("{city}", encodeURIComponent(city))
+      .replaceAll("{country}", encodeURIComponent(country))
+      .replaceAll("{iso2}", encodeURIComponent(iso2))
+      .replaceAll("{aid}", encodeURIComponent(program.affiliate_id ?? ""))
+      .replaceAll("{subid}", encodeURIComponent(subId));
+    if (!target.startsWith("https://")) return home;
+    await svc("svc_log_outbound", {
+      p_kind: "program", p_listing: null, p_program: programSlug, p_vertical: vertical.slice(0, 30), p_destination: destSlug.slice(0, 60),
+      p_provider: program.name, p_page: page, p_sub: subId,
+    }).catch(() => {});
+    return NextResponse.redirect(target, 302);
+  }
+
+  return home;
 }

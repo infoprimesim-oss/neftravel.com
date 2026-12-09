@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Activity, Bot, CircleAlert, Handshake, ListChecks, Users } from "lucide-react";
-import { RunAgentButton, TaskDecision } from "@/components/ops-actions";
+import { Activity, Bot, CircleAlert, Handshake, ListChecks, MousePointerClick, Users } from "lucide-react";
+import { ProgramForm, RunAgentButton, TaskDecision } from "@/components/ops-actions";
 import { svc } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,9 @@ type Overview = {
   runs: Run[];
   suppliers: { id: string; vertical: string; name: string; model: string; stage: string; priority: number; coverage: string | null; apply_url: string | null }[];
   stats: Record<string, number>;
+  kpis: Record<string, number | string>;
+  programs: { slug: string; name: string; network: string; verticals: string[]; status: string; affiliate_id: string | null; link_template: string | null; apply_url: string | null; notes: string | null; clicks_7d: number }[];
+  clicks_by_day: { day: string; clicks: number }[];
 };
 
 const STAGES = ["prospect", "applied", "negotiating", "sandbox", "live", "paused"];
@@ -21,6 +24,7 @@ const fmt = (s: string) => new Date(s).toLocaleString("tr-TR", { timeZone: "Euro
 export default async function OpsPage() {
   const o = await svc<Overview>("svc_ops_overview");
   const pending = o.tasks.filter((t) => t.status === "needs_approval");
+  const k = o.kpis;
   const brief = o.runs.find((r) => r.agent_slug === "nef-prime" && r.status === "ok");
   const stat = (label: string, v: number | string, I: React.ComponentType<{ className?: string }>) => (
     <div className="card p-4"><I className="size-4 text-gold" /><p className="mt-2 text-2xl font-bold">{v}</p><p className="text-xs text-mute">{label}</p></div>
@@ -37,15 +41,16 @@ export default async function OpsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
-        {stat("Ajan", o.agents.length, Bot)}
-        {stat("Ajan çalışması (7g)", o.agents.reduce((a, b) => a + Number(b.runs_7d), 0), Activity)}
-        {stat("Onay bekleyen", pending.length, CircleAlert)}
-        {stat("Canlı tedarikçi", `${o.stats.live_suppliers}/${o.stats.suppliers}`, Handshake)}
-        {stat("Canlı ürün", `${o.stats.live_listings}/${o.stats.listings}`, ListChecks)}
-        {stat("Bekleme listesi", o.stats.waitlist, Users)}
-        {stat("AI plan", o.stats.trips, Activity)}
-        {stat("Token (7g)", Intl.NumberFormat("tr-TR", { notation: "compact" }).format(o.stats.tokens_7d), Activity)}
+        {stat("Canlı / partner / demo dikey", `${k.verticals_live} / ${k.verticals_partner} / ${k.verticals_demo}`, Bot)}
+        {stat("Canlı ürün / örnek ilan", `${k.listings_live} / ${k.listings_demo}`, ListChecks)}
+        {stat("Partner programı canlı / başvuruda", `${k.programs_live} / ${k.programs_applied}`, Handshake)}
+        {stat("Çıkış tıklaması (7g)", k.outbound_clicks_7d, MousePointerClick)}
+        {stat("Arama (7g)", k.searches_7d, Activity)}
+        {stat("AI plan (7g / toplam)", `${k.trips_7d} / ${k.trips_total}`, Activity)}
+        {stat("Bekleme listesi", k.waitlist_total, Users)}
+        {stat("Onay bekleyen", k.open_approvals, CircleAlert)}
       </div>
+      <p className="-mt-6 text-xs text-mute">Tüm sayılar tek kaynaktan (private.kpi_now) gelir; ajanlar da aynı tanımları okur. Ajan çalışması (7g): {o.agents.reduce((a, b) => a + Number(b.runs_7d), 0)} · Token (7g): {Intl.NumberFormat("tr-TR", { notation: "compact" }).format(o.stats.tokens_7d)}</p>
 
       {brief && (
         <section className="card bg-ink p-6 text-ivory">
@@ -71,6 +76,27 @@ export default async function OpsPage() {
                 <p className="text-xs text-mute">{t.agent_slug} · öneren: {t.requested_by} · {fmt(t.created_at)}{t.input?.rationale ? ` · ${t.input.rationale}` : ""}</p>
               </div>
               <TaskDecision id={t.id} />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-1 text-xl font-bold">Resmi partner programları</h2>
+        <p className="mb-4 text-sm text-mute">Yalnızca programın verdiği link, widget ve feed kullanılır; içerik kopyalanmaz. Bir program &quot;live&quot; yapıldığında ilgili dikeylerde partner teklifleri otomatik görünür ve dikey rozeti &quot;Partner sitesinde tamamlanır&quot; olur.</p>
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {o.programs.map((p) => (
+            <div key={p.slug} className="card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold">{p.name}</p>
+                  <p className="text-xs text-mute">{p.network} · {p.verticals.join(", ")}</p>
+                </div>
+                <span className={`chip ${p.status === "live" ? "bg-emerald-50 text-emerald-700" : p.status === "applied" || p.status === "approved" ? "bg-amber-50 text-amber-700" : "bg-sand text-ink/60"}`}>{p.status}</span>
+              </div>
+              <p className="mt-2 text-xs text-mute">Tıklama (7g): {p.clicks_7d}{p.notes ? ` · ${p.notes}` : ""}</p>
+              {p.apply_url && <a href={p.apply_url} target="_blank" className="text-xs font-semibold text-sea">Program sayfası →</a>}
+              <ProgramForm p={p} />
             </div>
           ))}
         </div>

@@ -5,7 +5,8 @@ import Markdown from "react-markdown";
 import { ArrowUp, ExternalLink, LoaderCircle, Share2, Sparkles, Star } from "lucide-react";
 import { VIcon } from "./vicon";
 
-type ListingOut = { id: string; vertical: string; title: string; subtitle: string | null; provider: string; price_usd: number | null; price_unit: string | null; rating: number | null; image: string | null; is_demo: boolean; link: string | null };
+type ListingOut = { id: string; vertical: string; title: string; subtitle: string | null; provider: string; price_usd: number | null; price_unit: string | null; rating: number | null; image: string | null; mode?: "live" | "partner" | "demo"; is_demo: boolean; link: string | null };
+type SearchOut = { listings: ListingOut[]; partner_links: { partner: string; link: string }[] } | ListingOut[];
 type EsimOut = { store_url: string; plans: { name: string; price_usd: number; validity_days: number; unlimited: boolean }[] };
 type TripOut = { share_url: string; code: string };
 
@@ -47,10 +48,20 @@ export function ConciergeChat({ locale, initial }: { locale: "tr" | "en"; initia
                     if (p.type === "text") return <div key={i} className="prose-chat leading-relaxed"><Markdown>{p.text}</Markdown></div>;
                     if (p.type === "tool-search_listings") {
                       if (p.state !== "output-available") return <ToolPending key={i} label={locale === "tr" ? "Seçenekler aranıyor…" : "Searching options…"} />;
-                      const rows = p.output as ListingOut[];
-                      if (!rows?.length) return null;
+                      const out = p.output as SearchOut;
+                      const rows = Array.isArray(out) ? out : out.listings;
+                      const partnerLinks = Array.isArray(out) ? [] : out.partner_links;
+                      if (!rows?.length && !partnerLinks.length) return null;
                       return (
-                        <div key={i} className="flex gap-3 overflow-x-auto pb-1">
+                        <div key={i} className="space-y-2">
+                        {partnerLinks.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {partnerLinks.map((pl) => (
+                              <a key={pl.link} href={pl.link} rel="sponsored nofollow" className="chip bg-sea !py-1.5 text-white">{pl.partner} · {locale === "tr" ? "partner sitesinde tamamlanır" : "completes on partner site"} ↗</a>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex gap-3 overflow-x-auto pb-1">
                           {rows.map((r) => (
                             <div key={r.id} className="card w-56 shrink-0 overflow-hidden">
                               {r.image ? <img src={r.image} alt="" className="h-24 w-full object-cover" /> : <div className="flex h-24 items-center justify-center bg-ink"><VIcon v={r.vertical} className="size-8 text-gold" /></div>}
@@ -60,11 +71,12 @@ export function ConciergeChat({ locale, initial }: { locale: "tr" | "en"; initia
                                   <span>{r.rating != null && <><Star className="inline size-3 fill-gold text-gold" /> {r.rating}</>}</span>
                                   <span className="font-bold text-ink">{r.price_usd != null ? `$${Math.round(Number(r.price_usd))}` : "—"}<span className="font-normal text-mute">/{r.price_unit}</span></span>
                                 </div>
-                                {r.is_demo ? <span className="chip bg-sand !px-2 !py-0.5 text-[10px] text-ink/60">{locale === "tr" ? "Örnek fiyat" : "Sample price"}</span>
-                                  : r.link && <a href={r.link} className="chip bg-emerald-50 !px-2 !py-0.5 text-[10px] text-emerald-700">● {locale === "tr" ? "Rezerve et" : "Book"}</a>}
+                                {r.is_demo ? <span className="chip bg-sand !px-2 !py-0.5 text-[10px] text-ink/60">{locale === "tr" ? "Örnek ilan · rezervasyon yapılamaz" : "Sample · not bookable"}</span>
+                                  : r.link && <a href={r.link} rel={r.mode === "partner" ? "sponsored nofollow" : undefined} className="chip bg-emerald-50 !px-2 !py-0.5 text-[10px] text-emerald-700">● {r.mode === "partner" ? (locale === "tr" ? "Partner sitesinde" : "On partner site") : (locale === "tr" ? "Rezerve et" : "Book")}</a>}
                               </div>
                             </div>
                           ))}
+                        </div>
                         </div>
                       );
                     }

@@ -1,7 +1,7 @@
 import { convertToModelMessages, createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, tool, type UIMessage } from "ai";
 import { z } from "zod";
 import { CONCIERGE_MODEL, SITE_URL } from "@/lib/env";
-import { getDestinations, getListings, getVerticals } from "@/lib/data";
+import { getDestinations, getListings, getLivePrograms, getVerticals, listingMode } from "@/lib/data";
 import { getEsimPlans, planLabel } from "@/lib/primesim";
 import { svc } from "@/lib/supabase";
 
@@ -29,7 +29,8 @@ Method:
 3. Build a day-by-day plan, then call save_trip ONCE with the final plan so the traveller gets a shareable link.
 4. Show an honest estimated total (sum of items, per person or total, clearly labelled).
 Honesty rules (critical):
-- Vertical status today: ${vertStatus}. Only eSIM (primeSIM) is bookable live. Listings with is_demo=true are SAMPLE prices: say "örnek fiyat / sample price" and never claim they are bookable or guaranteed.
+- Vertical status today: ${vertStatus}. eSIM (primeSIM) is bookable live. Listings with mode="demo" are SAMPLE listings: say "örnek ilan / sample listing" and never claim they are bookable or guaranteed.
+- partner_links are official affiliate partners (e.g. Booking.com, Trip.com): you may recommend them, and you must say the booking and payment complete on the partner's site and that prices are confirmed there.
 - Never invent prices, hotels, flight numbers or availability that tools did not return. If a destination is not in the catalogue, still give general advice but say live inventory isn't available yet.
 - Insurance: describe cover types only, no regulated advice.
 Known destinations: ${destList}.`,
@@ -42,7 +43,10 @@ Known destinations: ${destList}.`,
         execute: async ({ vertical, destination }) => {
           const rows = await getListings({ vertical, destination, limit: 4 });
           svc("svc_log_search", { p_vertical: vertical, p_query: { destination, via: "concierge" }, p_locale: locale }).catch(() => {});
-          return rows.map((r) => ({ id: r.id, vertical: r.vertical, title: r.title, subtitle: r.subtitle, provider: r.provider, price_usd: r.price_usd, price_unit: r.price_unit, rating: r.rating, image: r.image, is_demo: r.is_demo, link: r.deeplink ? `${SITE_URL}/api/out?l=${r.id}` : null }));
+          const programs = (await getLivePrograms()).filter((p) => p.verticals.includes(vertical));
+          const partner_links = programs.map((p) => ({ partner: p.name, note: "booking completes on the partner site", link: `${SITE_URL}/api/out?p=${p.slug}&v=${vertical}${destination ? `&d=${destination}` : ""}` }));
+          const listings = rows.map((r) => ({ id: r.id, vertical: r.vertical, title: r.title, subtitle: r.subtitle, provider: r.provider, price_usd: r.price_usd, price_unit: r.price_unit, rating: r.rating, image: r.image, mode: listingMode(r), is_demo: r.is_demo, link: r.deeplink && !r.is_demo ? `${SITE_URL}/api/out?l=${r.id}` : null }));
+          return { listings, partner_links };
         },
       }),
       get_esim_plans: tool({

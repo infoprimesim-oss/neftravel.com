@@ -52,3 +52,21 @@ export function money(v: number | null | undefined, cur = "USD") {
   if (v == null) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: v < 20 ? 2 : 0 }).format(v);
 }
+
+export type LiveProgram = { slug: string; name: string; verticals: string[] };
+
+/** Partner programs that are live (status = live). Affiliate IDs and templates stay server-side. */
+export const getLivePrograms = cache(async (): Promise<LiveProgram[]> => {
+  const { data } = await nef.from("affiliate_programs").select("slug,name,verticals").eq("status", "live").order("priority");
+  return (data ?? []) as LiveProgram[];
+});
+
+export type ListingMode = "live" | "partner" | "demo";
+/** live = bookable via NEF/primeSIM; partner = official affiliate redirect; demo = sample, not bookable. */
+export function listingMode(l: Pick<Listing, "is_demo" | "deeplink" | "attributes">): ListingMode {
+  if (l.is_demo || !l.deeplink) return "demo";
+  return (l.attributes as { mode?: string } | null)?.mode === "partner" ? "partner" : "live";
+}
+
+export const partnerHref = (program: string, vertical: string, destination?: string) =>
+  `/api/out?p=${encodeURIComponent(program)}&v=${encodeURIComponent(vertical)}${destination ? `&d=${encodeURIComponent(destination)}` : ""}`;

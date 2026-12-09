@@ -15,7 +15,7 @@ export default function DestinationScreen() {
 
   useEffect(() => {
     nef.from("destinations").select("slug,city,country,hero_image,summary,is_featured").eq("slug", slug).maybeSingle().then(({ data }) => setDest(data as Destination | null));
-    nef.from("listings").select("id,vertical,title,subtitle,provider,price_usd,price_unit,rating,image,deeplink,is_demo")
+    nef.from("listings").select("id,vertical,title,subtitle,provider,price_usd,price_unit,rating,image,deeplink,is_demo,attributes")
       .eq("destination_slug", slug).eq("is_active", true).order("is_demo").order("price_usd").limit(80)
       .then(({ data }) => setItems((data ?? []) as Listing[]));
   }, [slug]);
@@ -41,13 +41,14 @@ export default function DestinationScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
               {list.map((l) => {
                 const live = !l.is_demo && !!l.deeplink;
+                const partner = live && l.attributes?.mode === "partner";
                 return (
                   <Pressable key={l.id} disabled={!live} onPress={() => Linking.openURL(api(`/api/out?l=${l.id}`))} style={s.card}>
                     {l.image ? <Image source={{ uri: l.image }} style={s.img} /> : <View style={[s.img, { backgroundColor: C.ink, alignItems: "center", justifyContent: "center" }]}><Text style={{ color: C.gold, fontSize: 28 }}>{GLYPH[v]}</Text></View>}
                     <View style={{ padding: 10, gap: 4 }}>
                       <Text numberOfLines={2} style={s.title}>{l.title}</Text>
                       <Text style={s.price}>{money(l.price_usd)}<Text style={s.unit}> / {l.price_unit}</Text></Text>
-                      <Text style={[s.tag, live && { color: C.live }]}>{live ? "● Satın al" : "Örnek fiyat"}</Text>
+                      <Text style={[s.tag, live && { color: partner ? C.sea : C.live }]}>{partner ? "Partner sitesinde tamamlanır ↗" : live ? "● Satın al" : "Örnek ilan · rezervasyon yapılamaz"}</Text>
                     </View>
                   </Pressable>
                 );

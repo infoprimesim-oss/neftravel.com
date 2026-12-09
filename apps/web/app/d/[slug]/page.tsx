@@ -2,9 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CalendarDays, ExternalLink, Sparkles, Wallet } from "lucide-react";
-import { ListingCard } from "@/components/listing-card";
+import { ListingCard, PartnerOffer } from "@/components/listing-card";
 import { VIcon } from "@/components/vicon";
-import { getDestination, getListings, getVerticals, money } from "@/lib/data";
+import { getDestination, getListings, getLivePrograms, getVerticals, money, partnerHref } from "@/lib/data";
 import { getLocale, MONTHS, t } from "@/lib/i18n";
 import { getEsimPlans, planLabel } from "@/lib/primesim";
 
@@ -22,10 +22,11 @@ export default async function DestinationPage({ params, searchParams }: { params
   const d = t[locale];
   const dest = await getDestination(slug);
   if (!dest) notFound();
-  const [verts, listings, esim] = await Promise.all([
+  const [verts, listings, esim, programs] = await Promise.all([
     getVerticals(),
     getListings({ destination: slug, limit: 80 }),
     dest.iso2 ? getEsimPlans(dest.iso2, 6).catch(() => null) : Promise.resolve(null),
+    getLivePrograms(),
   ]);
   const active = v && verts.some((x) => x.slug === v) ? v : null;
   const shown = verts.filter((x) => x.slug !== "esim" && x.slug !== "insurance" && (!active || x.slug === active));
@@ -86,14 +87,24 @@ export default async function DestinationPage({ params, searchParams }: { params
 
         {shown.map((x) => {
           const items = listings.filter((l) => l.vertical === x.slug);
-          if (!items.length) return null;
+          const partners = programs.filter((p) => p.verticals.includes(x.slug));
+          if (!items.length && !partners.length) return null;
           return (
             <section key={x.slug}>
               <h2 className="mb-5 flex items-center gap-3 text-2xl font-bold"><VIcon v={x.slug} className="size-6 text-gold" />{x.names[locale]}<span className="text-sm font-normal text-mute">{x.taglines[locale]}</span></h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{items.map((l) => <ListingCard key={l.id} l={l} locale={locale} />)}</div>
+              {partners.length > 0 && (
+                <div className="mb-4">
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-sea">{d.partnersTitle}</p>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {partners.map((p) => <PartnerOffer key={p.slug} name={p.name} href={partnerHref(p.slug, x.slug, dest.slug)} city={dest.city} vertical={x.slug} locale={locale} />)}
+                  </div>
+                </div>
+              )}
+              {items.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{items.map((l) => <ListingCard key={l.id} l={l} locale={locale} />)}</div>}
             </section>
           );
         })}
+        {programs.length > 0 && <p className="text-xs text-mute">{d.partnerNote}</p>}
         <p className="rounded-2xl bg-sand/70 p-4 text-sm text-mute">{d.demoNote}</p>
       </div>
     </>

@@ -21,6 +21,9 @@ Hard rules:
 - Never invent prices, availability, partnerships, customer numbers or market statistics. If you use a general industry fact, mark it "(doğrulanmalı)".
 - Anything that spends money, contacts a third party, publishes content, changes prices or touches the primeSIM systems must be an action with needs_approval=true.
 - You may only own actions inside the NEF Travel project. Never propose changes to primeSIM's own systems; propose a request to the primeSIM team instead.
+- Founder decision (09.12.2026): scraping or copying third-party content/prices is forbidden. Supply without API comes ONLY from official affiliate / deep-link / widget programs (see affiliate_programs). Partner-redirect listings must say "booking completes on the partner site".
+- Use the "kpis" block in the context as the single source of truth for every count; never recompute or contradict it.
+- Before proposing an action, check open_tasks; do not propose duplicates of open tasks.
 - Be concise, concrete and numeric. Write in Turkish.
 ${a.system_prompt ?? ""}`;
 
