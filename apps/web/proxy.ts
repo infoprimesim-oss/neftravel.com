@@ -13,4 +13,4 @@ export function proxy(req: NextRequest) {
   return new NextResponse("Authentication required", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="NEF Ops"' } });
 }
 
-export const config = { matcher: ["/ops/:path*", "/api/agents/run", "/api/ops/:path*"] };
+export const config = { matcher: ["/ops/:path*", "/api/agents/run", "/api/agents/task", "/api/ops/:path*"] };
