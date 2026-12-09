@@ -23,6 +23,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   return (
     <html lang={locale} className={`${serif.variable} ${sans.variable}`}>
+      <head>
+        {/* Travelpayouts site verification (official affiliate program, project 614177). Remove to disable. */}
+        <script async src="https://tpembars.com/NjE0MTc3.js?t=614177" data-cmp-ab="2" />
+      </head>
       <body className="min-h-dvh flex flex-col">
         <SiteHeader locale={locale} />
         <main className="flex-1">{children}</main>
