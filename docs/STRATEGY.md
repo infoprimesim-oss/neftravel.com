@@ -39,3 +39,9 @@ Faz hedefleri `public.roadmap_targets` tablosunda; güncel değerler Ops Konsolu
 - primeSIM sistemlerine yazılmaz; primeSIM'den yalnızca herkese açık katalog okunur, talepler primeSIM ekibine onaylı olarak iletilir.
 - Kişisel veri en azdır (KVKK/GDPR); ölçüm kişisel veri içermez.
 - Her karar şu soruyla sınanır: "Bu bizi milyonlarca kullanıcıya ve unicorn hedefine yaklaştırıyor mu?"
+
+## Öncelik: ilk 90 gün küresel bilinirlik (kurucu kararı 09.12.2026, tüzük v2)
+- Ara 2026 – Mar 2027 arasında ana hedef neftravel.com'un dünya çapında tanınması ve trafik kazanmasıdır. Komisyon geliri bu dönemde ikincildir; hiçbir iş "komisyonu düşük" diye ertelenmez.
+- Arama sonuçları, partner anlaşması ve pazarlık beklemeden, yalnızca kayıtla hemen erişilen resmi veri kaynaklarıyla doldurulur: Travelpayouts / Aviasales Data API (önbellekteki gerçek uçuş fiyatları, statik sayfalar için), Duffel self-serve (uçuş, konaklama, araç arama ve satış), affiliate widget'ları ve derin linkler. Kazıma yok kuralı geçerlidir.
+- Bilinirlik kaldıraçları: her destinasyon × dikey için gerçek veriyle SEO sayfası, çok dilli içerik, AI Concierge'in paylaşılabilir planları, basın ve topluluk lansmanı, primeSIM müşteri tabanıyla çapraz tanıtım (primeSIM ekibinin onayıyla).
+- Bu dönemin ölçütleri: oturum, indekslenebilir sayfa, paylaşılan plan, marka araması, basın/backlink.
