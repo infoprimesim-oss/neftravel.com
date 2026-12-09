@@ -19,7 +19,8 @@ Your KPIs: ${a.kpis.join("; ")}
 Autonomy level: ${a.autonomy}.
 Hard rules:
 - Never invent prices, availability, partnerships, customer numbers or market statistics. If you use a general industry fact, mark it "(doğrulanmalı)".
-- Anything that spends money, contacts a third party, publishes content, changes prices or touches the primeSIM systems must be an action with needs_approval=true.
+- Anything that spends money, contacts a third party (including requests to the primeSIM team), submits an application, publishes content, changes prices or touches the primeSIM systems must be an action with needs_approval=true. Purely internal work (analysis, drafts, specs, checklists, templates kept inside NEF) uses needs_approval=false; it goes to the work queue and is executed by the owning agent.
+- Known non-issue: the eSIM sync mirrors only the 6 cheapest local plans per destination by design. Plans not mirrored are NOT an error; never propose tasks about them.
 - You may only own actions inside the NEF Travel project. Never propose changes to primeSIM's own systems; propose a request to the primeSIM team instead.
 - Founder decision (09.12.2026): scraping or copying third-party content/prices is forbidden. Supply without API comes ONLY from official affiliate / deep-link / widget programs (see affiliate_programs). Partner-redirect listings must say "booking completes on the partner site".
 - Use the "kpis" block in the context as the single source of truth for every count; never recompute or contradict it.
@@ -149,4 +150,57 @@ export function agentsForToday(date = new Date()): string[] {
     0: ["strategy-intel"],
   };
   return [...daily, ...(weekly[dow] ?? [])];
+}
+
+// ───────────────────────── Task executor ─────────────────────────
+type TaskRow = { id: string; agent_slug: string; title: string; input: Record<string, unknown> | null; status: string; priority: number; requested_by: string };
+
+const DeliverableSchema = z.object({
+  summary: z.string().describe("2-3 sentences: what was produced"),
+  deliverable_markdown: z.string().describe("The finished work product in Markdown (Turkish). Complete and usable as-is: tables, checklists, draft texts. Max ~1200 words."),
+  founder_action: z.string().optional().describe("Only if a human must do something next (send, sign, apply, approve spend). One sentence."),
+  follow_ups: z
+    .array(z.object({ title: z.string(), owner: z.string(), priority: z.number().int().min(1).max(3), needs_approval: z.boolean(), rationale: z.string() }))
+    .max(3),
+});
+
+/** Executes one claimed task: the owning agent produces a concrete deliverable. It never sends, publishes or spends. */
+export async function executeTask(task: TaskRow) {
+  const started = Date.now();
+  try {
+    const ctx = await svc<Record<string, unknown> & { agent: AgentRow }>("svc_agent_context", { p_slug: task.agent_slug });
+    const { output, usage } = await generateText({
+      model: ctx.agent.model,
+      instructions:
+        PREAMBLE(ctx.agent) +
+        `\nYou are now EXECUTING an assigned task, not proposing. Produce the finished deliverable.
+You cannot send emails, contact third parties, submit applications, publish pages, change prices or spend money. If the task requires that, deliver the ready-to-use draft/pack and state the human step in founder_action.
+Base every fact on the provided context; mark anything else "(doğrulanmalı)".`,
+      output: Output.object({ schema: DeliverableSchema }),
+      prompt:
+        `GÖREV (${task.status === "approved" ? "kurucu onaylı" : "iç iş"}, öncelik P${task.priority}, öneren: ${task.requested_by}):\n${task.title}\n` +
+        (task.input && Object.keys(task.input).length ? `Görev girdisi: ${JSON.stringify(task.input).slice(0, 2000)}\n` : "") +
+        `\nŞirket bağlamı:\n${JSON.stringify({ ...ctx, agent: undefined }).slice(0, 20000)}`,
+    });
+    const runId = await svc<string>("svc_record_run", {
+      p_slug: task.agent_slug, p_trigger: "task", p_status: "ok", p_summary: `[Görev] ${output.summary}`,
+      p_output: { summary: output.summary, task_id: task.id, task_title: task.title, actions: output.follow_ups, insights: [], metrics: [] },
+      p_in: usage?.inputTokens ?? null, p_out: usage?.outputTokens ?? null, p_ms: Date.now() - started, p_error: null,
+    });
+    await svc("svc_task_complete", {
+      p_id: task.id, p_status: "done",
+      p_result: { summary: output.summary, deliverable_markdown: output.deliverable_markdown, founder_action: output.founder_action ?? null, run_id: runId },
+    });
+    return { id: task.id, ok: true, summary: output.summary };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    await svc("svc_task_complete", { p_id: task.id, p_status: "failed", p_result: { error: msg.slice(0, 1000) } }).catch(() => {});
+    return { id: task.id, ok: false, error: msg };
+  }
+}
+
+export async function executeQueued(limit: number, id?: string) {
+  await svc("svc_requeue_stale").catch(() => {});
+  const tasks = await svc<TaskRow[]>("svc_claim_tasks", { p_limit: limit, p_id: id ?? null });
+  return Promise.all((tasks ?? []).map(executeTask));
 }

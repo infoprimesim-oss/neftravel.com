@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Activity, Bot, CircleAlert, Handshake, ListChecks, MousePointerClick, Users } from "lucide-react";
-import { ProgramForm, RunAgentButton, TaskDecision } from "@/components/ops-actions";
+import { ApprovalBoard, ProgramForm, RunAgentButton, RunTaskButton } from "@/components/ops-actions";
 import { svc } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Ops Console", robots: { index: false
 type Run = { id: string; agent_slug: string; trigger: string; status: string; summary: string | null; output: { insights?: { title: string; detail: string; impact: string }[]; actions?: { title: string; owner: string }[]; metrics?: { name: string; value: string }[]; pre?: unknown } | null; input_tokens: number | null; output_tokens: number | null; duration_ms: number | null; error: string | null; created_at: string };
 type Overview = {
   agents: { slug: string; name: string; division: string; vertical: string | null; autonomy: string; schedule: string; model: string; status: string; runs_7d: number; last_run: { at: string; status: string; summary: string | null; tokens: number } | null }[];
-  tasks: { id: string; agent_slug: string; title: string; status: string; priority: number; requested_by: string; input: { rationale?: string }; created_at: string }[];
+  tasks: { id: string; agent_slug: string; title: string; status: string; priority: number; requested_by: string; input: { rationale?: string }; created_at: string; finished_at: string | null; result: { summary?: string; deliverable_markdown?: string; founder_action?: string | null; error?: string } | null }[];
   runs: Run[];
   suppliers: { id: string; vertical: string; name: string; model: string; stage: string; priority: number; coverage: string | null; apply_url: string | null }[];
   stats: Record<string, number>;
@@ -25,6 +25,8 @@ export default async function OpsPage() {
   const o = await svc<Overview>("svc_ops_overview");
   const pending = o.tasks.filter((t) => t.status === "needs_approval");
   const k = o.kpis;
+  const queue = o.tasks.filter((t) => t.status === "queued" || t.status === "approved" || t.status === "running");
+  const delivered = o.tasks.filter((t) => (t.status === "done" || t.status === "failed") && (t.result?.deliverable_markdown || t.result?.error));
   const brief = o.runs.find((r) => r.agent_slug === "nef-prime" && r.status === "ok");
   const stat = (label: string, v: number | string, I: React.ComponentType<{ className?: string }>) => (
     <div className="card p-4"><I className="size-4 text-gold" /><p className="mt-2 text-2xl font-bold">{v}</p><p className="text-xs text-mute">{label}</p></div>
@@ -65,18 +67,44 @@ export default async function OpsPage() {
       )}
 
       <section>
-        <h2 className="mb-4 text-xl font-bold">Onay bekleyen aksiyonlar ({pending.length})</h2>
+        <h2 className="mb-1 text-xl font-bold">Kurucu onayı bekleyenler ({pending.length})</h2>
+        <p className="mb-4 text-sm text-mute">Para, fiyat, yayın, dış iletişim veya başvuru içeren her aksiyon burada bekler. Onaylananlar ajanlar tarafından yürütülür; ajanlar hiçbir şeyi kendileri göndermez, gönderime hazır paket üretir.</p>
+        <ApprovalBoard tasks={pending} />
+      </section>
+
+      <section>
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold">İş kuyruğu ({queue.length})</h2>
+            <p className="text-sm text-mute">Onaylanmış ve iç (onay gerektirmeyen) işler. Her gün 07:30 cron'u 6 işi yürütür; istediğinizi hemen yürütebilirsiniz.</p>
+          </div>
+          <RunTaskButton label="Sıradaki 3 işi yürüt" />
+        </div>
         <div className="card divide-y divide-black/5">
-          {pending.length === 0 && <p className="p-4 text-sm text-mute">Bekleyen onay yok.</p>}
-          {pending.map((t) => (
-            <div key={t.id} className="flex flex-wrap items-center gap-3 p-4">
-              <span className="chip bg-sand">P{t.priority}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{t.title}</p>
-                <p className="text-xs text-mute">{t.agent_slug} · öneren: {t.requested_by} · {fmt(t.created_at)}{t.input?.rationale ? ` · ${t.input.rationale}` : ""}</p>
-              </div>
-              <TaskDecision id={t.id} />
+          {queue.length === 0 && <p className="p-4 text-sm text-mute">Kuyruk boş.</p>}
+          {queue.slice(0, 25).map((t) => (
+            <div key={t.id} className="flex flex-wrap items-center gap-3 p-3">
+              <span className={`chip ${t.status === "approved" ? "bg-emerald-50 text-emerald-700" : t.status === "running" ? "bg-amber-50 text-amber-700" : "bg-sand"}`}>{t.status}</span>
+              <span className="min-w-0 flex-1 text-sm"><span className="mr-2 text-xs text-mute">{t.agent_slug} · P{t.priority}</span>{t.title}</span>
+              {t.status !== "running" && <RunTaskButton id={t.id} />}
             </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-bold">Teslimatlar ({delivered.length})</h2>
+        <div className="space-y-3">
+          {delivered.length === 0 && <p className="card p-4 text-sm text-mute">Henüz teslimat yok.</p>}
+          {delivered.slice(0, 20).map((t) => (
+            <details key={t.id} className="card p-4">
+              <summary className="cursor-pointer text-sm">
+                <span className={t.status === "done" ? "text-emerald-700" : "text-red-700"}>●</span> <b>{t.agent_slug}</b> · {t.title}
+                <p className="mt-1 text-mute">{t.result?.summary ?? t.result?.error}</p>
+                {t.result?.founder_action && <p className="mt-1 font-semibold text-amber-700">Kurucu adımı: {t.result.founder_action}</p>}
+              </summary>
+              {t.result?.deliverable_markdown && <pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-xl bg-sand/50 p-4 font-sans text-sm leading-relaxed">{t.result.deliverable_markdown}</pre>}
+            </details>
           ))}
         </div>
       </section>
