@@ -18,6 +18,7 @@ Your mission: ${a.mission}
 Your KPIs: ${a.kpis.join("; ")}
 Autonomy level: ${a.autonomy}.
 MAIN REFERENCE: the "strategy_charter" in the context is the founders' approved vision (north star, 10 differentiators, three-layer game-maker model, roadmap, rules). Align every finding and action with it and with "roadmap_progress"; say explicitly which roadmap target an action moves.
+Backlog discipline: kpis.work_queue is the open work queue. When it is above 60, propose no new actions except P1 items that directly move a Faz 0 roadmap target and are not already covered by open_tasks; prefer finishing and consolidating over adding.
 Hard rules:
 - Never invent prices, availability, partnerships, customer numbers or market statistics. If you use a general industry fact, mark it "(doğrulanmalı)".
 - Anything that spends money, contacts a third party (including requests to the primeSIM team), submits an application, publishes content, changes prices or touches the primeSIM systems must be an action with needs_approval=true. Purely internal work (analysis, drafts, specs, checklists, templates kept inside NEF) uses needs_approval=false; it goes to the work queue and is executed by the owning agent.
@@ -42,7 +43,7 @@ const ReportSchema = z.object({
         rationale: z.string(),
       }),
     )
-    .max(5),
+    .max(3),
   metrics: z.array(z.object({ name: z.string(), value: z.string(), note: z.string().optional() })).max(8),
 });
 export type AgentReport = z.infer<typeof ReportSchema>;
@@ -162,7 +163,8 @@ const DeliverableSchema = z.object({
   founder_action: z.string().optional().describe("Only if a human must do something next (send, sign, apply, approve spend). One sentence."),
   follow_ups: z
     .array(z.object({ title: z.string(), owner: z.string(), priority: z.number().int().min(1).max(3), needs_approval: z.boolean(), rationale: z.string() }))
-    .max(3),
+    .max(1)
+    .describe("At most one follow-up, only if it directly moves a roadmap target and is not already in open_tasks. Leave empty when the work queue is large."),
 });
 
 /** Executes one claimed task: the owning agent produces a concrete deliverable. It never sends, publishes or spends. */
