@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { nef, svc } from "@/lib/supabase";
+import { partnerLinkFor } from "@/lib/travelpayouts";
 
 /**
  * Outbound redirect to a partner, logged without personal data.
  *  - ?l=<listing id>                      → listing deeplink (primeSIM eSIM or partner listing)
  *  - ?p=<program>&v=<vertical>&d=<dest>    → official affiliate program link built from its template
  * Template placeholders: {city} {country} {iso2} {aid} {subid}
+ * network=travelpayouts: the template is the brand URL, converted per click with the Partner Links API (sub_id = subId)
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -29,7 +31,7 @@ export async function GET(req: Request) {
   if (programSlug && /^[a-z0-9-]{2,40}$/.test(programSlug)) {
     const vertical = url.searchParams.get("v") ?? "";
     const destSlug = url.searchParams.get("d") ?? "";
-    const program = await svc<{ status: string; name: string; affiliate_id: string | null; link_template: string | null; verticals: string[] } | null>(
+    const program = await svc<{ status: string; name: string; network: string | null; affiliate_id: string | null; link_template: string | null; verticals: string[] } | null>(
       "svc_program_get", { p_slug: programSlug },
     ).catch(() => null);
     if (!program || program.status !== "live" || !program.link_template) return home;
@@ -45,11 +47,14 @@ export async function GET(req: Request) {
       .replaceAll("{aid}", encodeURIComponent(program.affiliate_id ?? ""))
       .replaceAll("{subid}", encodeURIComponent(subId));
     if (!target.startsWith("https://")) return home;
+    // Travelpayouts brands: link_template is the brand URL; convert it to a tracked partner link via the official API.
+    // If conversion fails the visitor still reaches the brand (untracked) rather than a dead end.
+    const dest = program.network === "travelpayouts" ? (await partnerLinkFor(target, subId)) ?? target : target;
     await svc("svc_log_outbound", {
       p_kind: "program", p_listing: null, p_program: programSlug, p_vertical: vertical.slice(0, 30), p_destination: destSlug.slice(0, 60),
       p_provider: program.name, p_page: page, p_sub: subId,
     }).catch(() => {});
-    return NextResponse.redirect(target, 302);
+    return NextResponse.redirect(dest, 302);
   }
 
   return home;

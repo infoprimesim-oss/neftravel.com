@@ -11,6 +11,7 @@ async function tp(path: string, init: { method?: string; body?: unknown } = {}) 
     headers: { "X-Access-Token": process.env.TRAVELPAYOUTS_TOKEN ?? "", Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
+    signal: AbortSignal.timeout(4000),
   });
   const json: any = await res.json().catch(() => ({}));
   return { status: res.status, ok: res.ok, json, ms: Date.now() - t0 };
@@ -53,4 +54,13 @@ export async function travelpayoutsHealth() {
     },
     ok: fares.ok && links.ok,
   };
+}
+
+/** One tracked partner link for a brand URL (used by /api/out at click time). Falls back to null on any failure. */
+export async function partnerLinkFor(url: string, subId: string): Promise<string | null> {
+  try {
+    const r = await partnerLinks([{ url, sub_id: subId }], false);
+    const l = r.json?.result?.links?.[0];
+    return r.ok && l?.code === "success" && typeof l.partner_url === "string" && l.partner_url.startsWith("https://") ? l.partner_url : null;
+  } catch { return null; }
 }
