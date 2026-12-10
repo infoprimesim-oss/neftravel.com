@@ -1,4 +1,5 @@
 import { duffelHealth } from "@/lib/duffel";
+import { travelpayoutsHealth } from "@/lib/travelpayouts";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -9,6 +10,6 @@ export async function GET(req: Request) {
   if (!key || req.headers.get("x-nef-health") !== key) return new Response("unauthorized", { status: 401 });
   const order = new URL(req.url).searchParams.get("order") === "1";
   const duffel = await duffelHealth({ order }).catch((e) => ({ ok: false, error: String(e) }));
-  const travelpayouts = { configured: Boolean(process.env.TRAVELPAYOUTS_TOKEN) };
+  const travelpayouts = await travelpayoutsHealth().catch((e) => ({ ok: false, error: String(e) }));
   return Response.json({ at: new Date().toISOString(), duffel, travelpayouts });
 }

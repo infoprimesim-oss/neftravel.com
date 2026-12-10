@@ -1,0 +1,56 @@
+// Travelpayouts (official affiliate network). Server-only. Token: TRAVELPAYOUTS_TOKEN (Vercel env, never logged).
+// marker = partner account ID, trs = project (traffic source) ID. Both appear in public affiliate links, so they are not secrets.
+export const TP_MARKER = Number(process.env.TRAVELPAYOUTS_MARKER ?? 819343);
+export const TP_TRS = Number(process.env.TRAVELPAYOUTS_TRS ?? 614177);
+const API = "https://api.travelpayouts.com";
+
+async function tp(path: string, init: { method?: string; body?: unknown } = {}) {
+  const t0 = Date.now();
+  const res = await fetch(API + path, {
+    method: init.method ?? "GET",
+    headers: { "X-Access-Token": process.env.TRAVELPAYOUTS_TOKEN ?? "", Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}) },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    cache: "no-store",
+  });
+  const json: any = await res.json().catch(() => ({}));
+  return { status: res.status, ok: res.ok, json, ms: Date.now() - t0 };
+}
+
+/** Cached real fares from Aviasales searches (2-7 days old). Use for static pages, always with the "seen at" date. */
+export async function cheapestFares(origin: string, destination: string, month: string, currency = "try", limit = 5) {
+  const q = new URLSearchParams({ origin, destination, departure_at: month, sorting: "price", limit: String(limit), currency, one_way: "true" });
+  return tp(`/aviasales/v3/prices_for_dates?${q}`);
+}
+
+/** Converts brand URLs into tracked partner links via the official Partner Links API (max 10 per call). */
+export async function partnerLinks(urls: { url: string; sub_id?: string }[], shorten = false) {
+  return tp("/links/v1/create", { method: "POST", body: { trs: TP_TRS, marker: TP_MARKER, shorten, links: urls.slice(0, 10) } });
+}
+
+export async function travelpayoutsHealth() {
+  if (!process.env.TRAVELPAYOUTS_TOKEN) return { ok: false, configured: false, error: "TRAVELPAYOUTS_TOKEN not set" };
+  const d = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 7);
+  const fares = await cheapestFares("IST", "LON", d);
+  const rows: any[] = fares.json?.data ?? [];
+  const brands = [
+    "https://www.aviasales.com/", "https://www.discovercars.com/", "https://kiwitaxi.com/", "https://gettransfer.com/",
+    "https://www.getyourguide.com/", "https://www.klook.com/", "https://www.tiqets.com/", "https://www.trip.com/",
+    "https://www.booking.com/", "https://www.omio.com/",
+  ];
+  const links = await partnerLinks(brands.map((url) => ({ url, sub_id: "nef_health" })));
+  const per: any[] = links.json?.result?.links ?? [];
+  return {
+    configured: true, marker: TP_MARKER, trs: TP_TRS,
+    data_api: {
+      ok: fares.ok && fares.json?.success !== false, status: fares.status, ms: fares.ms, query: `IST-LON ${d} (TRY)`, results: rows.length,
+      cheapest: rows[0] ? `${rows[0].price} TRY · ${rows[0].airline} · ${rows[0].departure_at} · aktarma ${rows[0].transfers}` : null,
+      error: fares.ok ? undefined : JSON.stringify(fares.json).slice(0, 200),
+    },
+    partner_links: {
+      ok: links.ok && links.json?.code === "success", status: links.status, ms: links.ms,
+      error: links.ok ? undefined : JSON.stringify(links.json).slice(0, 300),
+      brands: per.map((l) => ({ brand: new URL(l.url).hostname.replace(/^www\./, ""), ok: l.code === "success", note: l.code === "success" ? "bağlı" : (l.message ?? l.code) })),
+    },
+    ok: fares.ok && links.ok,
+  };
+}
