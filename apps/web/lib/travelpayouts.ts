@@ -64,3 +64,22 @@ export async function partnerLinkFor(url: string, subId: string): Promise<string
     return r.ok && l?.code === "success" && typeof l.partner_url === "string" && l.partner_url.startsWith("https://") ? l.partner_url : null;
   } catch { return null; }
 }
+
+/** Which brands the project can link to right now (Partner Links API, 10 per call). */
+export async function brandAccess(urls: string[]) {
+  const out: { brand: string; ok: boolean; note: string }[] = [];
+  for (let i = 0; i < urls.length; i += 10) {
+    const r = await partnerLinks(urls.slice(i, i + 10).map((url) => ({ url, sub_id: "nef_health" })));
+    for (const l of (r.json?.result?.links ?? []) as any[])
+      out.push({ brand: new URL(l.url).hostname.replace(/^www\./, ""), ok: l.code === "success", note: l.code === "success" ? "bağlı" : (l.message ?? l.code) });
+    if (!r.ok) out.push({ brand: `batch-${i / 10}`, ok: false, note: JSON.stringify(r.json).slice(0, 160) });
+  }
+  return out;
+}
+export const CANDIDATE_BRANDS = [
+  "https://www.discovercars.com/", "https://www.getyourguide.com/", "https://www.trip.com/", "https://www.omio.com/",
+  "https://www.agoda.com/", "https://12go.asia/", "https://localrent.com/", "https://www.economybookings.com/",
+  "https://www.qeeq.com/", "https://www.welcomepickups.com/", "https://intui.travel/", "https://ektatraveling.com/",
+  "https://www.airhelp.com/", "https://wegotrip.com/", "https://radicalstorage.com/", "https://www.hotels.com/",
+  "https://www.expedia.com/", "https://www.rentalcars.com/", "https://www.booking.com/", "https://www.viator.com/",
+];
