@@ -35,6 +35,8 @@ export default async function HealthPage() {
   if (h.task_failures_7d > 0) alerts.push({ level: "warn", text: `Son 7 günde ${h.task_failures_7d} iş hata verdi.` });
   if (Number(k.open_approvals) > 25) alerts.push({ level: "warn", text: `${k.open_approvals} iş kurucu onayı bekliyor; ajan çıktısı yayına dönüşmüyor.` });
   if (Number(k.work_queue) > 120) alerts.push({ level: "warn", text: `İş kuyruğu ${k.work_queue}; günde ~14 iş teslim ediliyor.` });
+  // Founder decision 12.12.2026: Travelpayouts unlocks locked brands only above 1,000 monthly visitors.
+  if (Number(k.sessions_30d) >= 1000) alerts.push({ level: "warn", text: `Aylık ziyaret ${k.sessions_30d} ile 1.000 eşiğini geçti: Travelpayouts desteğine başvurup kilitli markaları (DiscoverCars, GetYourGuide, Trip.com, Omio) açtır. Ertelenen partner temasları da yeniden değerlendirilebilir.` });
   if (Number(k.demo_share) > 0.5) alerts.push({ level: "warn", text: `Aktif ilanların %${Math.round(Number(k.demo_share) * 100)}'i örnek ilan.` });
 
   const tp = i.travelpayouts?.status;
@@ -51,7 +53,7 @@ export default async function HealthPage() {
         <Stat label="Açık alarm" value={alerts.length} tone={alerts.some((a) => a.level === "bad") ? "bad" : alerts.length ? "warn" : "good"} />
         <Stat label="Sabah otomasyonu" value={ago(h.crons.cron?.last)} tone={hours(h.crons.cron?.last) > 26 ? "bad" : "good"} />
         <Stat label="İş yürütücü (24 sa)" value={`${num(h.crons.task?.runs_24h)} iş · ${num(h.crons.task?.failed_24h)} hata`} tone={h.crons.task?.failed_24h ? "warn" : "good"} />
-        <Stat label="Son KPI ölçümü" value={h.kpi_snapshot_last ?? "—"} />
+        <Stat label="Ziyaret (30 gün) / Travelpayouts eşiği" value={`${num(k.sessions_30d)} / 1.000`} tone={Number(k.sessions_30d) >= 1000 ? "good" : undefined} />
       </div>
 
       <section className="card p-6">
