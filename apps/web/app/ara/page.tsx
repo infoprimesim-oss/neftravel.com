@@ -131,6 +131,12 @@ async function Flights({ sp, locale, saveOn }: { sp: SP; locale: "tr" | "en"; sa
               </div>
               <div className="text-center"><p className="text-lg font-bold"><Plane className="inline size-4 rotate-45 text-ink/40" /></p><p className="text-xs text-mute">{f.destination_airport}</p></div>
             </div>
+            {f.return_at && (
+              <p className="-mt-2 text-xs text-mute sm:mt-0 sm:w-36">
+                {tr ? "Dönüş" : "Return"}: <span className="font-semibold text-ink">{day(f.return_at, locale)} {time(f.return_at)}</span>
+                {" · "}{f.return_transfers ? `${f.return_transfers} ${tr ? "aktarma" : "stop"}` : tr ? "aktarmasız" : "direct"}{f.duration_back ? ` · ${hm(f.duration_back)}` : ""}
+              </p>
+            )}
             <div className="flex items-center justify-between gap-3 sm:w-64 sm:justify-end">
               <div className="text-right">
                 <div className="flex flex-wrap justify-end gap-1">
