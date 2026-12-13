@@ -16,7 +16,7 @@ export function HeroSearch({ labels, locale }: {
   const [prompt, setPrompt] = useState("");
 
   return (
-    <div className="glass rounded-[28px] p-2 text-ivory shadow-2xl">
+    <div className="glass min-w-0 rounded-[28px] p-1.5 text-ivory shadow-2xl sm:p-2">
       <div className="flex gap-1 p-1">
         <button onClick={() => setMode("search")} className={`chip !py-2 !px-4 ${mode === "search" ? "bg-gold text-ink" : "text-ivory/80 hover:bg-white/10"}`}>
           {labels.search}
@@ -39,7 +39,7 @@ export function HeroSearch({ labels, locale }: {
           <button className="btn-ink shrink-0 self-stretch sm:self-auto">{labels.askCta}<ArrowRight className="size-4" /></button>
         </form>
       ) : (
-        <div className="p-1"><SearchBox locale={locale} compact={false} /></div>
+        <div className="min-w-0"><SearchBox locale={locale} compact={false} /></div>
       )}
     </div>
   );

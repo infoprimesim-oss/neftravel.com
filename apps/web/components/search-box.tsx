@@ -35,7 +35,7 @@ function PlaceInput({ label, value, onChange, icon, locale }: { label: string; v
     }, 220);
   };
   return (
-    <div className="relative flex-1">
+    <div className="relative min-w-0 flex-1">
       <label className="flex h-full items-center gap-3 rounded-xl bg-white px-4 py-2.5">
         <span className="text-ink/50">{icon}</span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -63,7 +63,7 @@ function PlaceInput({ label, value, onChange, icon, locale }: { label: string; v
 
 function Field({ label, icon, children }: { label: string; icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <label className="flex flex-1 items-center gap-3 rounded-xl bg-white px-4 py-2.5">
+    <label className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-white px-4 py-2.5">
       <span className="text-ink/50">{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col"><span className="text-xs text-ink/55">{label}</span>{children}</span>
     </label>
@@ -103,7 +103,7 @@ export function SearchBox({ locale, initial, compact = false }: { locale: "tr" |
   const d2Label = tab === "stays" ? (tr ? "Çıkış" : "Check-out") : tab === "flights" ? (tr ? "Dönüş" : "Return") : tr ? "İade" : "Drop-off";
 
   return (
-    <div className={compact ? "" : "rounded-[22px] bg-white/10 p-2 backdrop-blur"}>
+    <div className={`min-w-0 ${compact ? "" : "rounded-[22px] bg-white/10 p-1.5 backdrop-blur sm:p-2"}`}>
       <div className="flex gap-1.5 overflow-x-auto pb-2">
         {TABS.map(({ id, tr: a, en, I }) => (
           <button key={id} type="button" onClick={() => { setTab(id); setErr(""); }}
@@ -112,8 +112,8 @@ export function SearchBox({ locale, initial, compact = false }: { locale: "tr" |
           </button>
         ))}
       </div>
-      <form onSubmit={submit} className="rounded-2xl bg-gold p-1 text-ink">
-        <div className="grid gap-1 md:flex">
+      <form onSubmit={submit} className="min-w-0 rounded-2xl bg-gold p-1 text-ink">
+        <div className="grid grid-cols-1 gap-1 md:flex">
           {tab === "flights" && (
             <>
               <PlaceInput label={tr ? "Nereden" : "From"} value={from} onChange={setFrom} icon={<Plane className="size-5" />} locale={locale} />
@@ -123,17 +123,17 @@ export function SearchBox({ locale, initial, compact = false }: { locale: "tr" |
           <PlaceInput label={tab === "flights" ? (tr ? "Nereye" : "To") : tr ? "Varış noktası" : "Destination"} value={to} onChange={(p) => { setTo(p); setErr(""); }} icon={tab === "stays" ? <BedDouble className="size-5" /> : <MapPin className="size-5" />} locale={locale} />
           {dated && (
             <Field label={d1Label} icon={<CalendarDays className="size-5" />}>
-              <input type="date" value={d1} min={iso(0)} onChange={(e) => { setD1(e.target.value); if (e.target.value >= d2) setD2(new Date(Date.parse(e.target.value) + 2 * 864e5).toISOString().slice(0, 10)); }} className="bg-transparent text-[16px] font-medium outline-none" />
+              <input type="date" value={d1} min={iso(0)} onChange={(e) => { setD1(e.target.value); if (e.target.value >= d2) setD2(new Date(Date.parse(e.target.value) + 2 * 864e5).toISOString().slice(0, 10)); }} className="w-full min-w-0 bg-transparent text-[16px] font-medium outline-none" />
             </Field>
           )}
           {dated && !(tab === "flights" && oneWay) && (
             <Field label={d2Label} icon={<CalendarDays className="size-5" />}>
-              <input type="date" value={d2} min={d1} onChange={(e) => setD2(e.target.value)} className="bg-transparent text-[16px] font-medium outline-none" />
+              <input type="date" value={d2} min={d1} onChange={(e) => setD2(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] font-medium outline-none" />
             </Field>
           )}
           {(tab === "stays" || tab === "flights") && (
             <Field label={tab === "stays" ? (tr ? "Konuk ve oda" : "Guests and rooms") : tr ? "Yolcu" : "Passengers"} icon={<Users className="size-5" />}>
-              <span className="flex items-center gap-2 text-[15px] font-medium">
+              <span className="flex flex-wrap items-center gap-x-2 text-[15px] font-medium">
                 <select value={adults} onChange={(e) => setAdults(Number(e.target.value))} className="bg-transparent outline-none">{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} {tr ? "yetişkin" : "adult"}</option>)}</select>
                 {tab === "stays" && <>
                   <span className="text-ink/30">·</span>
