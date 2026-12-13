@@ -4,6 +4,8 @@ import { HeroSearch } from "@/components/hero-search";
 import { VIcon } from "@/components/vicon";
 import { WaitlistForm } from "@/components/waitlist-form";
 import { getDestinations, getPublicAgents, getVerticals } from "@/lib/data";
+import { DealCard } from "@/components/deal-card";
+import { getDeals } from "@/lib/deals";
 import { getLocale, t } from "@/lib/i18n";
 
 export const revalidate = 600;
@@ -13,7 +15,7 @@ const WHY_ICONS = [Check, Layers, Signal, Plane, Bot, Wallet];
 export default async function Home() {
   const locale = await getLocale();
   const d = t[locale];
-  const [verts, dests, agents] = await Promise.all([getVerticals(), getDestinations(), getPublicAgents()]);
+  const [verts, dests, agents, deals] = await Promise.all([getVerticals(), getDestinations(), getPublicAgents(), getDeals("IST").catch(() => [])]);
   const featured = dests.filter((x) => x.is_featured).slice(0, 8);
 
   return (
@@ -28,11 +30,7 @@ export default async function Home() {
           <h1 className="display max-w-4xl whitespace-pre-line text-5xl leading-[1.02] md:text-7xl lg:text-8xl">{d.heroTitle}</h1>
           <p className="mt-6 max-w-2xl text-lg text-ivory/75">{d.heroSub}</p>
           <div className="mt-10 max-w-4xl">
-            <HeroSearch
-              verticals={verts.map((v) => ({ slug: v.slug, name: v.names[locale] }))}
-              destinations={dests.map((x) => ({ slug: x.slug, city: x.city, country: x.country }))}
-              labels={{ ask: d.askPlaceholder, askCta: d.askCta, where: d.where, search: d.searchCta }}
-            />
+            <HeroSearch locale={locale} labels={{ ask: d.askPlaceholder, askCta: d.askCta, where: d.where, search: d.searchCta }} />
           </div>
           <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-sm text-ivory/60">
             <span className="flex items-center gap-2"><Check className="size-4 text-gold" />11 {locale === "tr" ? "hizmet" : "services"}</span>
@@ -42,6 +40,20 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {/* DEALS */}
+      {deals.length > 0 && (
+        <section className="mx-auto max-w-7xl px-5 pt-16">
+          <div className="mb-6 flex items-end justify-between gap-6">
+            <div>
+              <h2 className="display text-4xl md:text-5xl">{locale === "tr" ? "Fırsatlar" : "Deals"}</h2>
+              <p className="mt-1 text-mute">{locale === "tr" ? "İstanbul çıkışlı en ucuz gerçek fiyatlar · partner sitesinde tamamlanır" : "Cheapest real fares from Istanbul · completed on the partner site"}</p>
+            </div>
+            <Link href="/firsatlar" className="flex items-center gap-1 text-sm font-semibold text-sea">{locale === "tr" ? "Tüm fırsatlar" : "All deals"}<ArrowRight className="size-4" /></Link>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{deals.slice(0, 6).map((x) => <DealCard key={x.slug} d={x} origin="IST" locale={locale} />)}</div>
+        </section>
+      )}
 
       {/* VERTICALS */}
       <section className="mx-auto max-w-7xl px-5 py-20">

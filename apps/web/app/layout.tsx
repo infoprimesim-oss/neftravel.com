@@ -4,6 +4,7 @@ import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SessionBeacon } from "@/components/session-beacon";
+import { MobileNav } from "@/components/mobile-nav";
 import { getLocale } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/env";
 
@@ -27,11 +28,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Travelpayouts site verification (official affiliate program, project 614177). Remove to disable. */}
         <script async src="https://tpembars.com/NjE0MTc3.js?t=614177" data-cmp-ab="2" />
       </head>
-      <body className="min-h-dvh flex flex-col">
+      <body className="min-h-dvh flex flex-col pb-16 md:pb-0">
         <SiteHeader locale={locale} />
         <main className="flex-1">{children}</main>
         <SiteFooter locale={locale} />
         <SessionBeacon locale={locale} />
+        <MobileNav locale={locale} />
       </body>
     </html>
   );

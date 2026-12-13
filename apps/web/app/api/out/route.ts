@@ -47,9 +47,19 @@ export async function GET(req: Request) {
       .replaceAll("{aid}", encodeURIComponent(program.affiliate_id ?? ""))
       .replaceAll("{subid}", encodeURIComponent(subId));
     if (!target.startsWith("https://")) return home;
+    // Optional deep link (?u=) for Travelpayouts brands: only on the brand's own domain.
+    let finalTarget = target;
+    const deep = url.searchParams.get("u");
+    if (deep && program.network === "travelpayouts") {
+      try {
+        const want = new URL(target).hostname.replace(/^www\./, "");
+        const got = new URL(deep);
+        if (got.protocol === "https:" && (got.hostname === want || got.hostname.endsWith("." + want))) finalTarget = got.toString();
+      } catch { /* ignore malformed deep link */ }
+    }
     // Travelpayouts brands: link_template is the brand URL; convert it to a tracked partner link via the official API.
     // If conversion fails the visitor still reaches the brand (untracked) rather than a dead end.
-    const dest = program.network === "travelpayouts" ? (await partnerLinkFor(target, subId)) ?? target : target;
+    const dest = program.network === "travelpayouts" ? (await partnerLinkFor(finalTarget, subId)) ?? finalTarget : finalTarget;
     await svc("svc_log_outbound", {
       p_kind: "program", p_listing: null, p_program: programSlug, p_vertical: vertical.slice(0, 30), p_destination: destSlug.slice(0, 60),
       p_provider: program.name, p_page: page, p_sub: subId,

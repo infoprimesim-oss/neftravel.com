@@ -4,13 +4,13 @@ export const TP_MARKER = Number(process.env.TRAVELPAYOUTS_MARKER ?? 819343);
 export const TP_TRS = Number(process.env.TRAVELPAYOUTS_TRS ?? 614177);
 const API = "https://api.travelpayouts.com";
 
-async function tp(path: string, init: { method?: string; body?: unknown } = {}) {
+async function tp(path: string, init: { method?: string; body?: unknown; revalidate?: number } = {}) {
   const t0 = Date.now();
   const res = await fetch(API + path, {
     method: init.method ?? "GET",
     headers: { "X-Access-Token": process.env.TRAVELPAYOUTS_TOKEN ?? "", Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}) },
     body: init.body ? JSON.stringify(init.body) : undefined,
-    cache: "no-store",
+    ...(init.revalidate ? { next: { revalidate: init.revalidate } } : { cache: "no-store" as const }),
     signal: AbortSignal.timeout(4000),
   });
   const json: any = await res.json().catch(() => ({}));
@@ -18,10 +18,29 @@ async function tp(path: string, init: { method?: string; body?: unknown } = {}) 
 }
 
 /** Cached real fares from Aviasales searches (2-7 days old). Use for static pages, always with the "seen at" date. */
-export async function cheapestFares(origin: string, destination: string, month: string, currency = "try", limit = 5) {
+export async function cheapestFares(origin: string, destination: string, month: string, currency = "try", limit = 5, revalidate?: number) {
   const q = new URLSearchParams({ origin, destination, departure_at: month, sorting: "price", limit: String(limit), currency, one_way: "true" });
-  return tp(`/aviasales/v3/prices_for_dates?${q}`);
+  return tp(`/aviasales/v3/prices_for_dates?${q}`, { revalidate });
 }
+
+export type Fare = {
+  origin: string; destination: string; origin_airport: string; destination_airport: string; price: number; airline: string;
+  flight_number: string | number; departure_at: string; return_at?: string; transfers: number; return_transfers?: number;
+  duration?: number; duration_to?: number; duration_back?: number; link: string;
+};
+
+/** Flight search from the Aviasales cache: real fares seen in recent searches (not live availability). */
+export async function searchFares(p: { origin: string; destination: string; depart: string; ret?: string; direct?: boolean; limit?: number }) {
+  const q = new URLSearchParams({
+    origin: p.origin, destination: p.destination, departure_at: p.depart, sorting: "price", currency: "try",
+    limit: String(p.limit ?? 30), one_way: p.ret ? "false" : "true", direct: p.direct ? "true" : "false",
+  });
+  if (p.ret) q.set("return_at", p.ret);
+  const r = await tp(`/aviasales/v3/prices_for_dates?${q}`, { revalidate: 1800 });
+  return { ok: r.ok && r.json?.success !== false, fares: (r.json?.data ?? []) as Fare[] };
+}
+
+export const aviasalesUrl = (link: string) => (link.startsWith("http") ? link : `https://www.aviasales.com${link}`);
 
 /** Converts brand URLs into tracked partner links via the official Partner Links API (max 10 per call). */
 export async function partnerLinks(urls: { url: string; sub_id?: string }[], shorten = false) {
